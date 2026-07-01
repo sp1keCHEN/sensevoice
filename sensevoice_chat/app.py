@@ -30,6 +30,7 @@ SAMPLE_RATE = 16000
 CONFIG_PATH = Path(os.getenv("VOICE_CHAT_CONFIG", "app_config.toml"))
 INPUT_MODES = ["浏览器麦克风", "本机麦克风", "上传音频"]
 LANGUAGES = ["zh", "auto", "en", "yue", "ja", "ko"]
+AUTO_SAMPLE_RATE = "auto"
 
 DEFAULT_CONFIG = {
     "asr": {
@@ -40,6 +41,7 @@ DEFAULT_CONFIG = {
     "audio": {
         "input_mode": "浏览器麦克风",
         "local_record_duration_s": 5.0,
+        "local_sample_rate": AUTO_SAMPLE_RATE,
         "silence_trim": True,
         "silence_threshold": 0.01,
     },
@@ -89,9 +91,21 @@ def list_input_devices():
     inputs = []
     for index, device in enumerate(devices):
         if device.get("max_input_channels", 0) > 0:
-            name = f"{index}: {device['name']}"
+            default_rate = int(device.get("default_samplerate") or 0)
+            if default_rate > 0:
+                name = f"{index}: {device['name']} ({default_rate} Hz)"
+            else:
+                name = f"{index}: {device['name']}"
             inputs.append((name, index))
     return inputs
+
+
+def default_input_sample_rate(device_index: int | None):
+    try:
+        device = sd.query_devices(device_index, "input")
+        return int(device.get("default_samplerate") or SAMPLE_RATE)
+    except Exception:
+        return SAMPLE_RATE
 
 
 def save_wav_bytes(audio_bytes: bytes, suffix: str = ".wav") -> Path:
@@ -137,6 +151,12 @@ def trim_silence(audio: np.ndarray, threshold: float, padding_ms: int, sample_ra
     start = max(0, active[0] - padding)
     end = min(audio.size, active[-1] + padding)
     return audio[start:end]
+
+
+def resolve_local_sample_rate(configured_sample_rate: str, device_index: int | None):
+    if configured_sample_rate == AUTO_SAMPLE_RATE:
+        return default_input_sample_rate(device_index)
+    return int(configured_sample_rate)
 
 
 def record_local_microphone(duration_s: float, device_index: int | None, sample_rate: int):
@@ -267,6 +287,15 @@ def sidebar_settings(config):
         float(audio_config["local_record_duration_s"]),
         0.5,
     )
+    local_sample_rate_options = [AUTO_SAMPLE_RATE, "16000", "44100", "48000"]
+    local_sample_rate = st.sidebar.selectbox(
+        "本机录音采样率",
+        local_sample_rate_options,
+        index=index_or_default(
+            local_sample_rate_options,
+            str(audio_config.get("local_sample_rate", AUTO_SAMPLE_RATE)),
+        ),
+    )
     silence_trim = st.sidebar.checkbox("裁剪首尾静音", value=bool(audio_config["silence_trim"]))
     silence_threshold = st.sidebar.slider(
         "静音阈值",
@@ -298,6 +327,7 @@ def sidebar_settings(config):
         "batch_size_s": int(batch_size_s),
         "input_mode": input_mode,
         "duration_s": duration_s,
+        "local_sample_rate": local_sample_rate,
         "silence_trim": silence_trim,
         "silence_threshold": silence_threshold,
         "enable_llm": enable_llm,
@@ -369,22 +399,35 @@ def main():
                 labels = [item[0] for item in devices]
                 selected = st.selectbox("本机输入设备", labels)
                 device_index = dict(devices)[selected]
+                default_sample_rate = default_input_sample_rate(device_index)
+                record_sample_rate = resolve_local_sample_rate(
+                    settings["local_sample_rate"],
+                    device_index,
+                )
+                st.caption(f"设备默认采样率: {default_sample_rate} Hz，当前录音采样率: {record_sample_rate} Hz")
 
                 if st.button("录音并识别", use_container_width=True):
-                    with st.spinner("录音中..."):
-                        audio_array = record_local_microphone(
-                            settings["duration_s"],
-                            device_index,
-                            SAMPLE_RATE,
+                    try:
+                        with st.spinner("录音中..."):
+                            audio_array = record_local_microphone(
+                                settings["duration_s"],
+                                device_index,
+                                record_sample_rate,
+                            )
+                        if settings["silence_trim"]:
+                            audio_array = trim_silence(
+                                audio_array,
+                                settings["silence_threshold"],
+                                padding_ms=200,
+                                sample_rate=record_sample_rate,
+                            )
+                        wav_path = save_numpy_wav(audio_array, record_sample_rate)
+                    except sd.PortAudioError as exc:
+                        st.error(
+                            "打开麦克风失败。请把左侧“本机录音采样率”设为 auto，"
+                            "或选择设备默认采样率后重试。"
                         )
-                    if settings["silence_trim"]:
-                        audio_array = trim_silence(
-                            audio_array,
-                            settings["silence_threshold"],
-                            padding_ms=200,
-                            sample_rate=SAMPLE_RATE,
-                        )
-                    wav_path = save_numpy_wav(audio_array, SAMPLE_RATE)
+                        st.exception(exc)
 
         else:
             uploaded = st.file_uploader("音频文件", type=["wav", "mp3", "m4a", "flac", "ogg"])

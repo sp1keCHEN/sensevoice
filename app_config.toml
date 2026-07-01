@@ -6,6 +6,7 @@ batch_size_s = 60
 [audio]
 input_mode = "浏览器麦克风"
 local_record_duration_s = 5.0
+local_sample_rate = "auto"
 silence_trim = true
 silence_threshold = 0.01
 

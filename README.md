@@ -1,5 +1,25 @@
 # SenseVoice Voice Chat
 
+## System Dependencies
+
+Install FFmpeg and PortAudio before running `uv sync`.
+
+On Ubuntu/Debian:
+
+```bash
+sudo apt update
+sudo apt install -y ffmpeg portaudio19-dev
+```
+
+On macOS:
+
+```bash
+brew install ffmpeg portaudio
+```
+
+FFmpeg is used for decoding common audio formats such as `mp3`, `m4a`, `flac`,
+and `ogg`. PortAudio is required by `sounddevice` for local microphone capture.
+
 ## Setup
 
 ```bash
@@ -49,6 +69,13 @@ export OPENAI_MODEL=qwen2.5:7b
 
 For Ollama's OpenAI-compatible endpoint, `OPENAI_API_KEY` can be any non-empty
 string.
+
+## Audio Troubleshooting
+
+If local microphone recording fails with `Invalid sample rate [PaErrorCode -9997]`,
+keep `local_sample_rate = "auto"` in `app_config.toml` or select `auto` in the
+sidebar. Some microphones only accept their device default rate, commonly
+`48000 Hz`, instead of direct `16000 Hz` recording.
 
 ## Layout
 
