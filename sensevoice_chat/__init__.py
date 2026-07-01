@@ -1,0 +1,1 @@
+"""SenseVoice voice chat application."""

@@ -1,0 +1,30 @@
+[project]
+name = "sensevoice-voice-chat"
+version = "0.1.0"
+description = "Streamlit UI for SenseVoice microphone ASR and LLM chat."
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "funasr>=1.2.0",
+    "llvmlite>=0.39.0",
+    "modelscope>=1.17.0",
+    "numba>=0.56.4",
+    "numpy>=1.24.0",
+    "openai>=1.40.0",
+    "scipy>=1.10.0",
+    "sounddevice>=0.4.6",
+    "soundfile>=0.12.1",
+    "streamlit>=1.36.0",
+    "streamlit-mic-recorder>=0.0.8",
+    "tomli>=2.0.1; python_version < '3.11'",
+    "torch>=2.0.0",
+    "torchaudio>=2.0.0",
+]
+
+[project.optional-dependencies]
+vad = [
+    "webrtcvad-wheels>=2.0.14",
+]
+
+[tool.uv]
+package = false

@@ -1,0 +1,29 @@
+.vscode/
+__pycache__/
+.agents/
+.codex/
+.venv/
+
+# Python/cache
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Local data and generated audio
+data/
+recordings/
+outputs/
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+
+# Model and service caches
+.cache/
+models/
+modelscope/
+hf_cache/
+
+# Local-only config overrides
+app_config.local.toml
