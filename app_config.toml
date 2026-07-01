@@ -1,6 +1,6 @@
 [asr]
 model = "iic/SenseVoiceSmall"
-language = "zh"
+language = "auto"
 batch_size_s = 60
 
 [audio]

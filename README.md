@@ -38,6 +38,50 @@ uv sync --extra vad
 uv run streamlit run streamlit_app.py
 ```
 
+## Browser Microphone Access
+
+Browser microphone capture only works in a secure context. In practice, that
+means one of these:
+
+- Open Streamlit from the same machine with `http://localhost:8501`.
+- Use SSH local port forwarding, then open `http://localhost:8501` in your
+  browser:
+
+```bash
+ssh -L 8501:127.0.0.1:8501 user@server
+```
+
+For example, if the Streamlit server is `10.0.20.8` and the browser client is
+`10.0.40.81`, run this on the client machine:
+
+```bash
+ssh -L 8501:127.0.0.1:8501 user@10.0.20.8
+```
+
+Run Streamlit on the server:
+
+```bash
+uv run streamlit run streamlit_app.py --server.address 127.0.0.1 --server.port 8501
+```
+
+Then open this on the client browser:
+
+```text
+http://localhost:8501
+```
+
+- Serve Streamlit through HTTPS, for example with Nginx/Caddy reverse proxy or
+  Streamlit's SSL options.
+
+Opening `http://server-ip:8501` from another machine is usually treated as
+insecure by the browser, so `浏览器麦克风` may be blocked. In that case, use
+`本机麦克风` to capture audio from the Streamlit server machine, or switch to
+HTTPS/localhost forwarding.
+
+The browser recorder is requested to return WAV audio. If the browser still
+returns another container such as WebM, the app saves that audio directly and
+skips WAV-only silence trimming.
+
 ## Config
 
 Default ASR, audio input, and LLM settings are in `app_config.toml`.

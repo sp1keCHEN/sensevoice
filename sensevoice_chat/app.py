@@ -115,6 +115,21 @@ def save_wav_bytes(audio_bytes: bytes, suffix: str = ".wav") -> Path:
     return Path(tmp.name)
 
 
+def audio_suffix(audio_format: str | None):
+    if not audio_format:
+        return ".wav"
+    normalized = audio_format.lower().split(";")[0].split("/")[-1]
+    if normalized in {"mpeg", "mpga"}:
+        return ".mp3"
+    if normalized in {"x-wav", "wave"}:
+        return ".wav"
+    return f".{normalized}"
+
+
+def is_riff_wav(audio_bytes: bytes):
+    return len(audio_bytes) >= 12 and audio_bytes[:4] == b"RIFF" and audio_bytes[8:12] == b"WAVE"
+
+
 def save_numpy_wav(audio: np.ndarray, sample_rate: int) -> Path:
     tmp = tempfile.NamedTemporaryFile(prefix="sensevoice_ui_", suffix=".wav", delete=False)
     tmp.close()
@@ -371,23 +386,32 @@ def main():
                     stop_prompt="停止录音",
                     just_once=False,
                     use_container_width=True,
+                    format="wav",
                     key="browser_mic",
                 )
                 if audio and audio.get("bytes"):
                     audio_bytes = audio["bytes"]
-                    input_id = make_input_id("browser_mic", audio_bytes)
+                    audio_format = audio.get("format", "wav")
+                    input_id = make_input_id("browser_mic", audio_bytes, str(audio.get("id", "")))
                     if should_process_input(input_id):
-                        audio_array, audio_sample_rate = wav_bytes_to_array(audio_bytes)
-                        if settings["silence_trim"] and audio_array is not None:
-                            audio_array = trim_silence(
-                                audio_array,
-                                settings["silence_threshold"],
-                                padding_ms=200,
-                                sample_rate=audio_sample_rate,
-                            )
-                            wav_path = save_numpy_wav(audio_array, audio_sample_rate)
+                        if settings["silence_trim"] and is_riff_wav(audio_bytes):
+                            audio_array, audio_sample_rate = wav_bytes_to_array(audio_bytes)
+                            if audio_array is not None:
+                                audio_array = trim_silence(
+                                    audio_array,
+                                    settings["silence_threshold"],
+                                    padding_ms=200,
+                                    sample_rate=audio_sample_rate,
+                                )
+                                wav_path = save_numpy_wav(audio_array, audio_sample_rate)
+                            else:
+                                st.caption("浏览器返回的 WAV 不是 16-bit PCM，已跳过静音裁剪。")
+                                wav_path = save_wav_bytes(audio_bytes)
                         else:
-                            wav_path = save_wav_bytes(audio_bytes)
+                            suffix = audio_suffix(audio_format)
+                            if settings["silence_trim"] and suffix != ".wav":
+                                st.caption(f"浏览器返回 {audio_format} 音频，已跳过 WAV 静音裁剪。")
+                            wav_path = save_wav_bytes(audio_bytes, suffix=suffix)
                     else:
                         st.caption("当前录音已经处理过，重新录音后会继续识别。")
 
